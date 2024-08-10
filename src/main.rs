@@ -67,6 +67,18 @@ impl Minefield {
             }
         }
     }
+
+    fn flag(&mut self, row: usize, col: usize) -> () {
+        if let Some(row) = self.tiles.get_mut(row) {
+            if let Some(tile) = row.get_mut(col) {
+                match tile {
+                    TileState::Untouched => *tile = TileState::Flagged,
+                    TileState::Flagged => *tile = TileState::Untouched,
+                    TileState::Uncovered => (),
+                }
+            }
+        }
+    }
 }
 
 impl fmt::Debug for Minefield {
@@ -108,28 +120,32 @@ impl fmt::Display for Minefield {
                     TileState::Untouched => result.push(' '),
                     TileState::Flagged => result.push('F'),
                     TileState::Uncovered => {
-                        let mut adj_mines: u8 = 0;
-                        let k_range = match i {
-                            i if i == self.height-1 => i-1..=i,
-                            i if i == 0             =>   i..=i+1,
-                            i                       => i-1..=i+1,
-                        };
-                        for k in k_range {
-                            let l_range = match j {
-                                j if j == self.width-1 => j-1..=j,
-                                j if j == 0            =>   j..=j+1,
-                                j                      => j-1..=j+1,
+                        if self.mines[i][j] {
+                            result.push('X');
+                        } else {
+                            let mut adj_mines: u8 = 0;
+                            let k_range = match i {
+                                i if i == self.height-1 => i-1..=i,
+                                i if i == 0             =>   i..=i+1,
+                                i                       => i-1..=i+1,
                             };
-                            for l in l_range {
-                                if k == i && l == j {
-                                    continue;
-                                }
-                                if self.mines[k][l] {
-                                    adj_mines += 1;
+                            for k in k_range {
+                                let l_range = match j {
+                                    j if j == self.width-1 => j-1..=j,
+                                    j if j == 0            =>   j..=j+1,
+                                    j                      => j-1..=j+1,
+                                };
+                                for l in l_range {
+                                    if k == i && l == j {
+                                        continue;
+                                    }
+                                    if self.mines[k][l] {
+                                        adj_mines += 1;
+                                    }
                                 }
                             }
+                            result.push_str(&adj_mines.to_string());
                         }
-                        result.push_str(&adj_mines.to_string());
                     }
                 }
             }
