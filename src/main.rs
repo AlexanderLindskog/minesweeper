@@ -102,9 +102,12 @@ impl fmt::Debug for Minefield {
             result.push('\n');
         }
         result.push_str("   ");
-        for x in 'a'..((('a' as u8) + (self.width as u8)) as char) {
+        for (i, x) in ('a'..='z').chain('A'..='Z').enumerate() {
+            if i >= self.width {
+                break;
+            }
             result.push(x);
-        } 
+        }
         write!(f, "{}", &result)
     }
 }
@@ -152,15 +155,18 @@ impl fmt::Display for Minefield {
             result.push('\n');
         }
         result.push_str("   ");
-        for x in 'a'..((('a' as u8) + (self.width as u8)) as char) {
+        for (i, x) in ('a'..='z').chain('A'..='Z').enumerate() {
+            if i >= self.width {
+                break;
+            }
             result.push(x);
-        } 
+        }
         write!(f, "{}", &result)
     }
 }
 
 fn main() {
-    let mut minefield = Minefield::new(4, 7, 6, 0);
+    let mut minefield = Minefield::new(16, 30, 99, 0);
     println!("{minefield:?}");
     println!("{minefield}");
     for i in 0..minefield.height {
