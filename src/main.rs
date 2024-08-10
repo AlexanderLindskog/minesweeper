@@ -1,6 +1,7 @@
 use std::fmt;
 
-use rand::{prelude::SliceRandom, thread_rng};
+use rand::{prelude::SliceRandom, thread_rng, SeedableRng};
+use rand_chacha::ChaCha8Rng;
 
 enum TileState {
     Untouched,
@@ -17,7 +18,7 @@ struct Minefield {
 }
 
 impl Minefield {
-    fn new(height: usize, width: usize, tot_mines: usize) -> Self {
+    fn new(height: usize, width: usize, tot_mines: usize, rng_seed: u64) -> Self {
         if tot_mines > height*width {
             panic!("Pidgeonhole principle broken");
         }
@@ -26,7 +27,7 @@ impl Minefield {
         }
 
         let mut mines = vec![vec![false;width];height];
-        let mut rng = thread_rng();
+        let mut rng = ChaCha8Rng::seed_from_u64(rng_seed);
         let mut rand_mines: Vec<bool> = vec![true;tot_mines];
         rand_mines.extend(vec![false;height*width-tot_mines]);
         rand_mines.shuffle(&mut rng);
@@ -108,15 +109,23 @@ impl fmt::Display for Minefield {
                     TileState::Flagged => result.push('F'),
                     TileState::Uncovered => {
                         let mut adj_mines: u8 = 0;
-                        for k in (i-1)..=(i+1) {
-                            for l in (j-1)..=(j+1) {
+                        let k_range = match i {
+                            i if i == self.height-1 => i-1..=i,
+                            i if i == 0             =>   i..=i+1,
+                            i                       => i-1..=i+1,
+                        };
+                        for k in k_range {
+                            let l_range = match j {
+                                j if j == self.width-1 => j-1..=j,
+                                j if j == 0            =>   j..=j+1,
+                                j                      => j-1..=j+1,
+                            };
+                            for l in l_range {
                                 if k == i && l == j {
                                     continue;
                                 }
-                                if let Some(row) = self.mines.get(k) {
-                                    if Some(&true) == row.get(l) {
-                                        adj_mines += 1;
-                                    }
+                                if self.mines[k][l] {
+                                    adj_mines += 1;
                                 }
                             }
                         }
@@ -135,10 +144,14 @@ impl fmt::Display for Minefield {
 }
 
 fn main() {
-    let mut minefield = Minefield::new(2, 3, 2);
+    let mut minefield = Minefield::new(4, 7, 6, 0);
     println!("{minefield:?}");
     println!("{minefield}");
-    minefield.uncover(1, 1);
+    for i in 0..minefield.height {
+        for j in 0..minefield.width {
+            minefield.uncover(i, j);
+        }
+    }
     println!("{minefield:?}");
     println!("{minefield}");
 }
