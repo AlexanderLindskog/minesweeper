@@ -1,6 +1,8 @@
+use std::collections::VecDeque;
 use std::fmt;
+use std::io;
 
-use rand::{prelude::SliceRandom, thread_rng, SeedableRng};
+use rand::{prelude::SliceRandom, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
 enum TileState {
@@ -9,12 +11,24 @@ enum TileState {
     Uncovered,
 }
 
+enum FieldState {
+    Unsafe,
+    Safe,
+    Blown,
+}
+
+enum Coord {
+    Uncover(usize, usize),
+    Flag(usize, usize)
+}
+
 struct Minefield {
     mines: Vec<Vec<bool>>,
     tiles: Vec<Vec<TileState>>,
     height: usize,
     width: usize,
     tot_mines: usize,
+    state: FieldState,
 }
 
 impl Minefield {
@@ -53,14 +67,20 @@ impl Minefield {
             height,
             width,
             tot_mines,
+            state: FieldState::Unsafe,
         }
     }
 
     fn uncover(&mut self, row: usize, col: usize) -> () {
-        if let Some(row) = self.tiles.get_mut(row) {
-            if let Some(tile) = row.get_mut(col) {
+        if let Some(tile_row) = self.tiles.get_mut(row) {
+            if let Some(tile) = tile_row.get_mut(col) {
                 match tile {
-                    TileState::Untouched => *tile = TileState::Uncovered,
+                    TileState::Untouched => {
+                        if self.mines[row][col] {
+                            self.state = FieldState::Blown;
+                        }
+                        *tile = TileState::Uncovered;
+                    }
                     TileState::Flagged => (),
                     TileState::Uncovered => (),
                 }
@@ -165,7 +185,77 @@ impl fmt::Display for Minefield {
     }
 }
 
-fn main() {
+fn get_coords() -> Coord {
+    loop {
+        let mut cmd = String::new();
+        io::stdin().read_line(&mut cmd).expect("Failed to read line");
+        let mut cmd_chars: VecDeque<char> = cmd.trim().chars().collect();
+        let col: usize;
+        let row: usize;
+        let mut is_flag = false;
+        
+        if let Some(coord_prefix) = cmd_chars.front() {
+            if *coord_prefix == '!' {
+                is_flag = true;
+                cmd_chars.pop_front();
+            }
+        } else {
+            println!("no input");
+        }
+
+        if let Some(col_index) = cmd_chars.pop_front() {
+            if col_index.is_ascii_lowercase() {
+                col = (col_index as usize) - ('a' as usize);
+            } else if col_index.is_ascii_uppercase() {
+                col = ('a'..='z').count() + (col_index as usize) - ('A' as usize);
+            } else {
+                println!("col index not ascii");
+                continue;
+            }
+        } else {
+            println!("no first char");
+            continue;
+        }
+
+        let row_index: &String = &cmd_chars.iter().collect();
+        if let Ok(row_index) = row_index.parse::<usize>() {
+            row = row_index;
+        } else {
+            println!("cannot parse into coordinate");
+            continue;
+        }
+        if is_flag {
+            return Coord::Flag(row, col);
+        } else {
+            return Coord::Uncover(row, col);
+        }
+    }
+}
+
+fn run() -> () {
+    let mut minefield = Minefield::new(3, 5, 3, 0);
+
+    loop {
+        match minefield.state {
+            FieldState::Blown => break,
+            FieldState::Safe => break,
+            FieldState::Unsafe => {
+                println!("{minefield}");
+
+                match get_coords() {
+                    Coord::Uncover(row, col) => {
+                        minefield.uncover(row, col);
+                    },
+                    Coord::Flag(row, col) => {
+                        minefield.flag(row, col);
+                    },
+                }
+            }
+        };
+    }
+}
+
+fn test() {
     let mut minefield = Minefield::new(16, 30, 99, 0);
     println!("{minefield:?}");
     println!("{minefield}");
@@ -176,4 +266,8 @@ fn main() {
     }
     println!("{minefield:?}");
     println!("{minefield}");
+}
+
+fn main() {
+    run();
 }
