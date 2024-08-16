@@ -76,10 +76,25 @@ impl Minefield {
             if let Some(tile) = tile_row.get_mut(col) {
                 match tile {
                     TileState::Untouched => {
+                        *tile = TileState::Uncovered;
                         if self.mines[row][col] {
                             self.state = FieldState::Blown;
+                        } else if let FieldState::Unsafe = self.state {
+                            let uncovered_tiles = self.tiles.iter().zip(self.mines.iter())
+                                .flat_map(|(x,y)| x.iter().zip(y.iter()))
+                                .filter(|(x, &y)| matches!(x, TileState::Uncovered) && !y)
+                                .count();
+                            if uncovered_tiles == self.height * self.width - self.tot_mines {
+                                self.state = FieldState::Safe;
+                                for (tile_row, mine_row) in self.tiles.iter_mut().zip(self.mines.iter()) {
+                                    for (tile, mine) in tile_row.iter_mut().zip(mine_row.iter()) {
+                                        if *mine {
+                                            *tile = TileState::Flagged;
+                                        }
+                                    }
+                                }
+                            }
                         }
-                        *tile = TileState::Uncovered;
                     }
                     TileState::Flagged => (),
                     TileState::Uncovered => (),
@@ -253,6 +268,7 @@ fn run() -> () {
             }
         };
     }
+    println!("{minefield}");
 }
 
 fn test() {
