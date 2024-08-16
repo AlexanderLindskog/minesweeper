@@ -79,7 +79,51 @@ impl Minefield {
                         *tile = TileState::Uncovered;
                         if self.mines[row][col] {
                             self.state = FieldState::Blown;
-                        } else if let FieldState::Unsafe = self.state {
+                        } else {
+                            let mut adj_mines: u8 = 0;
+                            let k_range = match row {
+                                row if row == self.height-1 => row-1..=row,
+                                row if row == 0             =>   row..=row+1,
+                                row                       => row-1..=row+1,
+                            };
+                            for k in k_range {
+                                let l_range = match col {
+                                    col if col == self.width-1 => col-1..=col,
+                                    col if col == 0            =>   col..=col+1,
+                                    col                      => col-1..=col+1,
+                                };
+                                for l in l_range {
+                                    if k == row && l == col {
+                                        continue;
+                                    }
+                                    if self.mines[k][l] {
+                                        adj_mines += 1;
+                                    }
+                                }
+                            }
+                            if adj_mines == 0 {
+                                let k_range = match row {
+                                    row if row == self.height-1 => row-1..=row,
+                                    row if row == 0             =>   row..=row+1,
+                                    row                       => row-1..=row+1,
+                                };
+                                for k in k_range {
+                                    let l_range = match col {
+                                        col if col == self.width-1 => col-1..=col,
+                                        col if col == 0            =>   col..=col+1,
+                                        col                      => col-1..=col+1,
+                                    };
+                                    for l in l_range {
+                                        if k == row && l == col {
+                                            continue;
+                                        }
+                                        self.uncover(k, l);
+                                    }
+                                }
+                            }
+                        }
+                        
+                        if let FieldState::Unsafe = self.state {
                             let uncovered_tiles = self.tiles.iter().zip(self.mines.iter())
                                 .flat_map(|(x,y)| x.iter().zip(y.iter()))
                                 .filter(|(x, &y)| matches!(x, TileState::Uncovered) && !y)
@@ -248,7 +292,7 @@ fn get_coords() -> Coord {
 }
 
 fn run() -> () {
-    let mut minefield = Minefield::new(3, 5, 3, 0);
+    let mut minefield = Minefield::new(16, 30, 99, 0);
 
     loop {
         match minefield.state {
@@ -268,19 +312,6 @@ fn run() -> () {
             }
         };
     }
-    println!("{minefield}");
-}
-
-fn test() {
-    let mut minefield = Minefield::new(16, 30, 99, 0);
-    println!("{minefield:?}");
-    println!("{minefield}");
-    for i in 0..minefield.height {
-        for j in 0..minefield.width {
-            minefield.uncover(i, j);
-        }
-    }
-    println!("{minefield:?}");
     println!("{minefield}");
 }
 
